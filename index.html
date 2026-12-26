@@ -56,6 +56,10 @@
   .is-num { font-size:64px; font-weight:900; color:var(--red); line-height:1.1; margin-top:10px; letter-spacing:3px; }
   #qr { display:inline-block; background:#fff; padding:12px; border-radius:14px; border:2px solid var(--gold); margin:10px 0 8px; min-width:264px; min-height:264px; }
   #qr img, #qr canvas { width:240px; height:240px; display:block; }
+  .qrbox { display:inline-block; background:#fff; padding:10px; border-radius:14px; border:2px dashed var(--gold); margin:4px 0 8px; }
+  .qrbox img, .qrbox canvas { width:180px; height:180px; display:block; }
+  .tk.test .tk-foot { background:#6b7280; }
+  .tk.test .tk-num { color:#6b7280; }
   .hint { font-size:13px; color:var(--sub); }
   .last { margin-top:12px; font-size:15px; font-weight:700; color:#0f7a4a; min-height:22px; }
   .msg { font-size:20px; font-weight:800; color:var(--red); margin:30px 0; line-height:1.6; }
@@ -88,7 +92,7 @@
     <div class="panel hide" id="landCard">
       <div class="remain">電子號碼牌</div>
       <div class="land">請掃描工作人員手機上的<br>QR Code 領取號碼牌</div>
-      <div class="hint">限量 50 條，發完為止</div>
+      <div class="hint">號碼牌開放時間　<b id="landOpen"></b><br>限量 50 條，發完為止</div>
     </div>
 
     <div class="panel hide" id="keyCard">
@@ -107,6 +111,7 @@
         <div class="hint">請用手機相機掃描 QR 領取號碼牌<br>領到後會自動換下一號</div>
       </div>
       <div id="iDone" class="hide"><div class="msg serif">號碼牌已全部發完</div></div>
+      <div id="iPhase" class="hide"><div class="msg serif" id="iPhaseMsg"></div></div>
       <div class="last" id="iLast"></div>
       <div class="err" id="iErr"></div>
     </div>
@@ -117,6 +122,12 @@
         <tbody id="logBody"></tbody>
       </table>
     </div>
+    <div class="panel hide" id="testCard" style="margin-top:14px">
+      <div class="log-title">測試用 QR</div>
+      <div id="qrTest" class="qrbox"></div>
+      <div class="hint">掃這個會拿到「測試票 000」<br>不計入 50 張、不留紀錄，隨時可以玩</div>
+    </div>
+    <button class="btn2 hide" id="testBtn">顯示／隱藏測試用 QR</button>
     <button class="btn2 hide" id="resetBtn">清空紀錄，從 001 重新發號</button>
   </div>
 
@@ -183,7 +194,7 @@
 
 <script>
 /* ★ Apps Script 網頁應用程式網址（/exec） */
-const API_URL = 'https://script.google.com/macros/s/AKfycbwNijnboaJqt_W4cpn3S9UrBi5SsBRG_35A0T7hJYzq00G1KuMtBhh-UDLGS8OamOFLcw/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwMobDoT2Ifv5lY9QUCyn7Q2tr9K3g1sWHi1hIW7QDW3iZLazDzMnV_VvNyrAhOLdCX/exec';
 
 /* ★ 活動資訊（顯示在號碼牌上） */
 const EVENT = {
@@ -191,6 +202,7 @@ const EVENT = {
   title: '台灣黑熊 × 台灣藍鵲飄帶',
   date:  '12/27（日）',
   time:  '14:30',
+  open:  '13:50～15:00',
   place: '八二三公園',
   total: 50,
   foot:  '憑券領取飄帶'
@@ -221,7 +233,9 @@ if (token) {
     if (!d.ok) {
       $('vMsg').textContent =
         d.reason === 'used' ? '這個 QR 已被領取，請發放者出示新的 QR 再掃一次' :
-        d.reason === 'invalid' ? '這個 QR 已失效，請重新掃描' : '取號失敗，請重新掃描';
+        d.reason === 'invalid' ? '這個 QR 已失效，請重新掃描' :
+        d.reason === 'before' ? '號碼牌尚未開放領取，開放時間 ' + EVENT.date + ' ' + EVENT.open :
+        d.reason === 'after' ? '號碼牌發放已結束（' + EVENT.open.split('～')[1] + ' 截止）' : '取號失敗，請重新掃描';
       return;
     }
     document.title = EVENT.brand + ' × ' + EVENT.title + ' ' + pad(d.num, 3);
@@ -232,6 +246,11 @@ if (token) {
     $('vNum').textContent = pad(d.num, 3);
     $('vOf').textContent = '限量 ' + EVENT.total + ' 條・第 ' + d.num + ' 號・領取後剩 ' + Math.max(0, EVENT.total - d.num) + ' 張';
     $('vFoot').textContent = EVENT.foot;
+    if (d.test) {
+      $('vOk').classList.add('test');
+      $('vOf').textContent = '這是測試票，不計入 ' + EVENT.total + ' 張';
+      $('vFoot').textContent = '測試票・不可領取';
+    }
     $('vCode').textContent = String(d.code || token).slice(0, 3).toUpperCase();
     $('vTime').textContent = '領取時間 ' + fmt(d.time);
     show('vMsgCard', false); show('vOk', true); show('vTip', true);
@@ -242,19 +261,24 @@ if (token) {
   show('issuer', true);
   $('iTitle').innerHTML = EVENT.brand + ' ×<br>' + EVENT.title;
   $('iWhen').textContent = EVENT.date + ' ' + EVENT.time + '｜' + EVENT.place;
+  $('landOpen').textContent = EVENT.date + ' ' + EVENT.open;
   let key = ls.get('ticket.key') || '';
   let shownToken = null, lastNum = null, busy = false, timer = null;
 
   function render(d) {
-    show('keyCard', false); show('iCard', true); show('logCard', true); show('resetBtn', true);
+    show('keyCard', false); show('iCard', true); show('logCard', true); show('testBtn', true); show('resetBtn', true);
     const log = (d.log || []).slice().reverse();
     $('logBody').innerHTML = log.length
       ? log.map(r => '<tr><td>' + pad(r.num, 3) + '</td><td>' + r.code + '</td><td>' + fmt(r.time) + '</td></tr>').join('')
       : '<tr><td colspan="3" class="empty">尚未發出號碼牌</td></tr>';
     $('iErr').textContent = '';
     $('iRemain').textContent = Math.max(0, d.to - d.cur + 1);
-    $('iGiven').textContent = '已發 ' + (d.cur - d.from) + ' / ' + (d.to - d.from + 1) + ' 張';
-    show('iLive', !d.done); show('iDone', d.done);
+    $('iGiven').textContent = '已發 ' + (d.cur - d.from) + ' / ' + (d.to - d.from + 1) + ' 張・開放 ' + EVENT.open;
+    const open = d.phase === 'open';
+    show('iLive', !d.done && open); show('iDone', d.done); show('iPhase', !d.done && !open);
+    $('iPhaseMsg').innerHTML = d.phase === 'before'
+      ? '尚未開放<br>' + EVENT.date + ' ' + EVENT.open.split('～')[0] + ' 開始發放'
+      : '號碼牌發放已結束<br>（' + EVENT.open.split('～')[1] + ' 截止）';
     $('iLast').textContent = d.last ? '✓ ' + pad(d.last.num, 3) + ' 號已領取（' + fmt(d.last.time) + '）' : '';
     if (d.last && lastNum !== null && d.last.num !== lastNum) {
       $('iCard').classList.add('flash');
@@ -262,7 +286,7 @@ if (token) {
       if (navigator.vibrate) navigator.vibrate(120);
     }
     lastNum = d.last ? d.last.num : 0;
-    if (!d.done && d.token !== shownToken) {
+    if (!d.done && open && d.token && d.token !== shownToken) {
       shownToken = d.token;
       $('iNum').textContent = pad(d.cur, 3);
       $('qr').innerHTML = '';
@@ -272,7 +296,7 @@ if (token) {
 
   function askKey(msg) {
     if (timer) { clearInterval(timer); timer = null; }
-    show('iCard', false); show('logCard', false); show('resetBtn', false); show('landCard', false); show('adminBtn', false); show('keyCard', true);
+    show('iCard', false); show('logCard', false); show('testCard', false); show('testBtn', false); show('resetBtn', false); show('landCard', false); show('adminBtn', false); show('keyCard', true);
     $('keyErr').textContent = msg || '';
   }
 
@@ -301,6 +325,13 @@ if (token) {
     if (!confirm('確定清空紀錄？所有發放紀錄會刪除，號碼從 001 重新發。')) return;
     shownToken = null; lastNum = null;
     poll('reset');
+  };
+  $('testBtn').onclick = () => {
+    const on = $('testCard').classList.contains('hide');
+    show('testCard', on);
+    if (on && !$('qrTest').firstChild) {
+      new QRCode($('qrTest'), { text: location.href.split('#')[0] + '#k=0000-0000', width: 360, height: 360, correctLevel: QRCode.CorrectLevel.M });
+    }
   };
   document.addEventListener('visibilitychange', () => poll());
 
