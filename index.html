@@ -58,6 +58,7 @@
   #qr img, #qr canvas { width:240px; height:240px; display:block; }
   .qrbox { display:inline-block; background:#fff; padding:10px; border-radius:14px; border:2px dashed var(--gold); margin:4px 0 8px; }
   .qrbox img, .qrbox canvas { width:180px; height:180px; display:block; }
+  .trial { background:#fff3c4; border:1.5px dashed #b7791f; color:#8a5a00; font-size:13px; font-weight:700; line-height:1.6; border-radius:12px; padding:8px 10px; margin-bottom:12px; }
   .tk.test .tk-foot { background:#6b7280; }
   .tk.test .tk-num { color:#6b7280; }
   .hint { font-size:13px; color:var(--sub); }
@@ -103,6 +104,7 @@
     </div>
 
     <div class="panel hide" id="iCard">
+      <div class="trial hide" id="iTrial"></div>
       <div class="remain">倒數剩<b id="iRemain">–</b>張</div>
       <div class="given" id="iGiven"></div>
       <div id="iLive">
@@ -137,7 +139,7 @@
 
     <div class="tk hide" id="vOk">
       <div class="tk-top">
-        <div class="tk-tag">電子號碼牌</div>
+        <div class="tk-tag" id="vTag">電子號碼牌</div>
         <div class="medal">
           <svg viewBox="-8 22 136 136" aria-hidden="true">
             <path d="M-8 112 L30 66 L60 102 L94 60 L128 106 V160 H-8Z" fill="#cf7f2e"/>
@@ -186,15 +188,16 @@
   </div>
 
   <footer>
-    系統設計與開發協力｜北屯 I 人阿姨<br>
+    <span style="font-size:33px;font-weight:900;line-height:1.5">Dora 專屬使用</span><br>
+    系統設計與開發協力｜北屯Ｉ人阿姨<br>
     © 2026 AnnieHsu™ All Rights Reserved.<br>
-    版權所有，未經授權禁止重製或轉載。
+    版權所有，未經授權禁止重製、轉載或另作他用。
   </footer>
 </div>
 
 <script>
 /* ★ Apps Script 網頁應用程式網址（/exec） */
-const API_URL = 'https://script.google.com/macros/s/AKfycbwMobDoT2Ifv5lY9QUCyn7Q2tr9K3g1sWHi1hIW7QDW3iZLazDzMnV_VvNyrAhOLdCX/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxNpqu17aUdKg35CCiJOGHO3X-WLxkEklBcd-kT27oYv4YMiiYVEw-zsAKKVNtaTT5zAQ/exec';
 
 /* ★ 活動資訊（顯示在號碼牌上） */
 const EVENT = {
@@ -202,7 +205,7 @@ const EVENT = {
   title: '台灣黑熊 × 台灣藍鵲飄帶',
   date:  '12/27（日）',
   time:  '14:30',
-  open:  '13:50～15:00',
+  open:  '13:50～15:30',
   place: '八二三公園',
   total: 50,
   foot:  '憑券領取飄帶'
@@ -234,7 +237,6 @@ if (token) {
       $('vMsg').textContent =
         d.reason === 'used' ? '這個 QR 已被領取，請發放者出示新的 QR 再掃一次' :
         d.reason === 'invalid' ? '這個 QR 已失效，請重新掃描' :
-        d.reason === 'before' ? '號碼牌尚未開放領取，開放時間 ' + EVENT.date + ' ' + EVENT.open :
         d.reason === 'after' ? '號碼牌發放已結束（' + EVENT.open.split('～')[1] + ' 截止）' : '取號失敗，請重新掃描';
       return;
     }
@@ -246,6 +248,12 @@ if (token) {
     $('vNum').textContent = pad(d.num, 3);
     $('vOf').textContent = '限量 ' + EVENT.total + ' 條・第 ' + d.num + ' 號・領取後剩 ' + Math.max(0, EVENT.total - d.num) + ' 張';
     $('vFoot').textContent = EVENT.foot;
+    if (d.trial) {
+      $('vTag').textContent = '測試票';
+      $('vOf').textContent = '測試期間發出・' + EVENT.open.split('～')[0] + ' 正式開放後失效';
+      $('vFoot').textContent = '測試票・不可領取';
+      $('vTip').textContent = '這是測試票，不能領取飄帶';
+    }
     if (d.test) {
       $('vOk').classList.add('test');
       $('vOf').textContent = '這是測試票，不計入 ' + EVENT.total + ' 張';
@@ -274,11 +282,11 @@ if (token) {
     $('iErr').textContent = '';
     $('iRemain').textContent = Math.max(0, d.to - d.cur + 1);
     $('iGiven').textContent = '已發 ' + (d.cur - d.from) + ' / ' + (d.to - d.from + 1) + ' 張・開放 ' + EVENT.open;
-    const open = d.phase === 'open';
+    const open = d.phase !== 'after';
     show('iLive', !d.done && open); show('iDone', d.done); show('iPhase', !d.done && !open);
-    $('iPhaseMsg').innerHTML = d.phase === 'before'
-      ? '尚未開放<br>' + EVENT.date + ' ' + EVENT.open.split('～')[0] + ' 開始發放'
-      : '號碼牌發放已結束<br>（' + EVENT.open.split('～')[1] + ' 截止）';
+    $('iPhaseMsg').innerHTML = '號碼牌發放已結束<br>（' + EVENT.open.split('～')[1] + ' 截止）';
+    show('iTrial', d.phase === 'before');
+    $('iTrial').innerHTML = '測試模式・現在發出的都是測試票<br>' + EVENT.date + ' ' + EVENT.open.split('～')[0] + ' 正式開放，屆時自動歸零從 001 開始';
     $('iLast').textContent = d.last ? '✓ ' + pad(d.last.num, 3) + ' 號已領取（' + fmt(d.last.time) + '）' : '';
     if (d.last && lastNum !== null && d.last.num !== lastNum) {
       $('iCard').classList.add('flash');
