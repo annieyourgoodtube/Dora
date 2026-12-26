@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7d1622">
+<title>電子號碼牌</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root { --red:#8a1826; --deep:#6b111c; --cream:#fbf3df; --gold:#c8a96a; --ink:#2a1c16; --sub:#8b7355; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { background:var(--deep); }
+  body { margin:0; min-height:100vh; display:flex; justify-content:center;
+         font-family:Arial,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; color:var(--ink);
+         background:radial-gradient(120% 70% at 50% 0%, #a3202f 0%, var(--red) 45%, var(--deep) 100%); }
+  .wrap { width:100%; max-width:430px; padding:18px 16px 28px; }
+  .serif { font-family:Arial,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; }
+  .hide { display:none !important; }
+
+  /* ===== 票券 ===== */
+  .tk { background:var(--cream); border-radius:22px; overflow:hidden; box-shadow:0 14px 34px rgba(0,0,0,.35); position:relative; }
+  .tk::before { content:""; position:absolute; inset:7px; border:1.5px solid var(--gold); border-radius:16px; pointer-events:none; z-index:2; }
+  .tk-top { background:linear-gradient(180deg,#9d1f2e,#84172a); color:var(--cream); text-align:center; padding:20px 18px 16px; }
+  .tk-tag { display:inline-block; font-size:12px; letter-spacing:5px; padding:4px 10px 4px 15px; border:1px solid rgba(251,243,223,.55); border-radius:99px; }
+  .medal { width:76px; height:76px; margin:10px auto 8px; border-radius:50%; overflow:hidden; background:#efb45c; border:3px solid #f0d9a4; box-shadow:0 4px 10px rgba(0,0,0,.25); }
+  .medal svg { width:100%; height:100%; display:block; }
+  .tk-title { font-size:25px; font-weight:900; line-height:1.35; letter-spacing:1px; }
+  .tk-info { display:flex; padding:16px 14px 10px; }
+  .tk-when { text-align:center; padding:0 14px 12px; }
+  .tk-when .big { font-size:57px; font-weight:900; color:var(--red); line-height:1.05; letter-spacing:2px; }
+  .tk-info > div { flex:1; text-align:center; padding:0 4px; }
+  .tk-info > div + div { border-left:1px solid #e3d3ae; }
+  .lab { font-size:12px; color:var(--sub); letter-spacing:4px; margin-bottom:5px; padding-left:4px; }
+  .val { font-size:27px; font-weight:900; color:var(--red); white-space:nowrap; }
+  .tk-cut { position:relative; margin:0 22px; border-top:2px dashed var(--gold); }
+  .tk-cut::before, .tk-cut::after { content:""; position:absolute; top:-14px; width:26px; height:26px; border-radius:50%; background:var(--deep); z-index:3; }
+  .tk-cut::before { left:-36px; } .tk-cut::after { right:-36px; }
+  .tk-body { text-align:center; padding:16px 18px 22px; }
+  .tk-num { font-size:min(30vw,124px); font-weight:900; line-height:1.05; color:var(--red); letter-spacing:4px; padding-left:4px; font-variant-numeric:tabular-nums; }
+  .tk-of { font-size:13px; color:var(--sub); margin:2px 0 14px; }
+  .tk-foot { background:var(--red); color:var(--cream); font-size:23px; font-weight:900; letter-spacing:6px; padding:11px 0 11px 6px; border-radius:10px; }
+  .tk-meta { display:flex; justify-content:space-between; align-items:center; margin-top:14px; font-size:12px; color:var(--sub); padding:0 4px; }
+  .tk-meta b { color:var(--red); letter-spacing:4px; font-size:34px; line-height:1; vertical-align:middle; margin-left:6px; }
+  .note { text-align:center; color:rgba(251,243,223,.85); font-size:13px; margin-top:14px; }
+
+  /* ===== 發放端 ===== */
+  .is-head { text-align:center; color:var(--cream); margin-bottom:14px; }
+  .is-head .t { font-size:22px; font-weight:900; letter-spacing:1px; }
+  .is-head .d { font-size:15px; margin-top:6px; opacity:.92; }
+  .panel { background:var(--cream); border-radius:22px; padding:20px 18px 18px; text-align:center; box-shadow:0 14px 34px rgba(0,0,0,.35); transition:background .3s; }
+  .panel.flash { background:#d7f5e3; }
+  .remain { display:inline-block; background:var(--red); color:var(--cream); font-weight:700; font-size:20px; padding:8px 22px; border-radius:99px; }
+  .remain b { font-size:28px; margin:0 4px; }
+  .given { font-size:13px; color:var(--sub); margin-top:8px; }
+  .is-num { font-size:64px; font-weight:900; color:var(--red); line-height:1.1; margin-top:10px; letter-spacing:3px; }
+  #qr { display:inline-block; background:#fff; padding:12px; border-radius:14px; border:2px solid var(--gold); margin:10px 0 8px; min-width:264px; min-height:264px; }
+  #qr img, #qr canvas { width:240px; height:240px; display:block; }
+  .hint { font-size:13px; color:var(--sub); }
+  .last { margin-top:12px; font-size:15px; font-weight:700; color:#0f7a4a; min-height:22px; }
+  .msg { font-size:20px; font-weight:800; color:var(--red); margin:30px 0; line-height:1.6; }
+  .err { color:#b91c1c; font-size:13px; margin-top:8px; min-height:18px; }
+  input { width:100%; padding:13px; border:1.5px solid var(--gold); border-radius:12px; font-size:16px; margin-top:12px; font-family:inherit; background:#fff; }
+  .btn { width:100%; border:0; background:var(--red); color:var(--cream); border-radius:12px; padding:14px; font-size:17px; font-weight:700; margin-top:10px; font-family:inherit; }
+  .btn2 { display:block; margin:16px auto 0; border:0; background:transparent; color:rgba(251,243,223,.75); font-size:12px; text-decoration:underline; font-family:inherit; padding:6px; }
+  .log-title { font-size:17px; font-weight:900; color:var(--red); margin-bottom:8px; }
+  .log { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  .log th { font-size:12px; color:var(--sub); font-weight:500; padding:6px 4px; border-bottom:1.5px solid var(--gold); }
+  .log td { font-size:17px; font-weight:700; padding:8px 4px; border-bottom:1px solid #eadcb9; }
+  .log td:first-child { color:var(--red); font-size:19px; }
+  .log .empty { font-size:13px; font-weight:400; color:var(--sub); padding:14px 0; border-bottom:0; }
+  .admin { position:fixed; top:10px; right:12px; z-index:9; border:1px solid rgba(251,243,223,.55); background:rgba(0,0,0,.18); color:var(--cream); font-size:12px; padding:5px 12px; border-radius:99px; font-family:inherit; }
+  .land { font-size:19px; font-weight:700; color:var(--red); line-height:1.7; margin:14px 0 6px; }
+  footer { margin-top:20px; text-align:center; font-size:11px; line-height:1.7; color:#fff; }
+</style>
+</head>
+<body>
+<button class="admin hide" id="adminBtn">管理者</button>
+<div class="wrap">
+
+  <!-- ================= 發放端（你的手機） ================= -->
+  <div id="issuer" class="hide">
+    <div class="is-head serif">
+      <div class="t" id="iTitle"></div>
+      <div class="d" id="iWhen"></div>
+    </div>
+
+    <div class="panel hide" id="landCard">
+      <div class="remain">電子號碼牌</div>
+      <div class="land">請掃描工作人員手機上的<br>QR Code 領取號碼牌</div>
+      <div class="hint">限量 50 條，發完為止</div>
+    </div>
+
+    <div class="panel hide" id="keyCard">
+      <div class="serif" style="font-size:20px;font-weight:900;color:var(--red)">管理者登入</div>
+      <input id="keyInput" type="password" inputmode="numeric" placeholder="請輸入管理者密碼" autocomplete="off">
+      <button class="btn" id="keyBtn">開始發號</button>
+      <div class="err" id="keyErr"></div>
+    </div>
+
+    <div class="panel hide" id="iCard">
+      <div class="remain">倒數剩<b id="iRemain">–</b>張</div>
+      <div class="given" id="iGiven"></div>
+      <div id="iLive">
+        <div class="is-num serif" id="iNum"></div>
+        <div id="qr"></div>
+        <div class="hint">請用手機相機掃描 QR 領取號碼牌<br>領到後會自動換下一號</div>
+      </div>
+      <div id="iDone" class="hide"><div class="msg serif">號碼牌已全部發完</div></div>
+      <div class="last" id="iLast"></div>
+      <div class="err" id="iErr"></div>
+    </div>
+    <div class="panel hide" id="logCard" style="margin-top:14px">
+      <div class="log-title">發放紀錄</div>
+      <table class="log">
+        <thead><tr><th>號碼</th><th>驗證碼</th><th>發放時間</th></tr></thead>
+        <tbody id="logBody"></tbody>
+      </table>
+    </div>
+    <button class="btn2 hide" id="resetBtn">清空紀錄，從 001 重新發號</button>
+  </div>
+
+  <!-- ================= 領號端（對方掃碼後看到） ================= -->
+  <div id="viewer" class="hide">
+    <div class="panel" id="vMsgCard"><div class="msg serif" id="vMsg">取號中…</div></div>
+
+    <div class="tk hide" id="vOk">
+      <div class="tk-top">
+        <div class="tk-tag">電子號碼牌</div>
+        <div class="medal">
+          <svg viewBox="-8 22 136 136" aria-hidden="true">
+            <path d="M-8 112 L30 66 L60 102 L94 60 L128 106 V160 H-8Z" fill="#cf7f2e"/>
+            <circle cx="24" cy="98" r="12" fill="#1a1a1a"/><circle cx="84" cy="98" r="12" fill="#1a1a1a"/>
+            <circle cx="54" cy="122" r="36" fill="#1a1a1a"/>
+            <rect x="2" y="140" width="104" height="40" rx="18" fill="#1a1a1a"/>
+            <ellipse cx="54" cy="134" rx="15" ry="11" fill="#e8d9b8"/>
+            <ellipse cx="54" cy="129" rx="6" ry="4" fill="#1a1a1a"/>
+            <circle cx="40" cy="114" r="3" fill="#fbf3df"/><circle cx="68" cy="114" r="3" fill="#fbf3df"/>
+            <path d="M24 152 L54 160 L84 152" fill="none" stroke="#fbf3df" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M78 66 L118 112 L106 114 L70 74Z" fill="#1f5fae"/>
+            <path d="M110 104 L118 112 L106 114Z" fill="#fbf3df"/>
+            <ellipse cx="66" cy="62" rx="20" ry="13" transform="rotate(28 66 62)" fill="#2b78d0"/>
+            <circle cx="50" cy="48" r="11" fill="#1a1a1a"/>
+            <circle cx="47" cy="46" r="2.4" fill="#f4c542"/>
+            <path d="M40 48 L27 52 L41 55Z" fill="#d6332a"/>
+          </svg>
+        </div>
+        <div class="tk-title serif" id="vTitle"></div>
+      </div>
+
+      <div class="tk-info serif">
+        <div><div class="lab">日期</div><div class="val" id="vDate"></div></div>
+        <div><div class="lab">地點</div><div class="val" id="vPlace"></div></div>
+      </div>
+      <div class="tk-when serif">
+        <div class="lab">時間</div>
+        <div class="big" id="vEvTime"></div>
+      </div>
+
+      <div class="tk-cut"></div>
+
+      <div class="tk-body">
+        <div class="lab">您的號碼</div>
+        <div class="tk-num serif" id="vNum"></div>
+        <div class="tk-of" id="vOf"></div>
+        <div class="tk-foot serif" id="vFoot"></div>
+        <div class="tk-meta">
+          <span>驗證碼 <b id="vCode"></b></span>
+          <span id="vTime"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="note hide" id="vTip">請截圖保存此畫面，領取時出示</div>
+  </div>
+
+  <footer>
+    系統設計與開發協力｜北屯 I 人阿姨<br>
+    © 2026 AnnieHsu™ All Rights Reserved.<br>
+    版權所有，未經授權禁止重製或轉載。
+  </footer>
+</div>
+
+<script>
+/* ★ Apps Script 網頁應用程式網址（/exec） */
+const API_URL = 'https://script.google.com/macros/s/AKfycbwNijnboaJqt_W4cpn3S9UrBi5SsBRG_35A0T7hJYzq00G1KuMtBhh-UDLGS8OamOFLcw/exec';
+
+/* ★ 活動資訊（顯示在號碼牌上） */
+const EVENT = {
+  brand: 'DORA',
+  title: '台灣黑熊 × 台灣藍鵲飄帶',
+  date:  '12/27（日）',
+  time:  '14:30',
+  place: '八二三公園',
+  total: 50,
+  foot:  '憑券領取飄帶'
+};
+
+const $ = id => document.getElementById(id);
+const pad = (n, w) => String(n).padStart(w, '0');
+const fmt = t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours(), 2) + ':' + pad(d.getMinutes(), 2); };
+const show = (id, on) => $(id).classList.toggle('hide', !on);
+const ls = {
+  get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+async function api(body) {
+  const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  return r.json();
+}
+
+const token = new URLSearchParams(location.hash.slice(1)).get('k');
+
+if (token) {
+  /* ---------- 領號端 ---------- */
+  show('viewer', true);
+  let dev = ls.get('ticket.dev');
+  if (!dev) { dev = Math.random().toString(36).slice(2) + Date.now().toString(36); ls.set('ticket.dev', dev); }
+
+  api({ action: 'claim', token, dev }).then(d => {
+    if (!d.ok) {
+      $('vMsg').textContent =
+        d.reason === 'used' ? '這個 QR 已被領取，請發放者出示新的 QR 再掃一次' :
+        d.reason === 'invalid' ? '這個 QR 已失效，請重新掃描' : '取號失敗，請重新掃描';
+      return;
+    }
+    document.title = EVENT.brand + ' × ' + EVENT.title + ' ' + pad(d.num, 3);
+    $('vTitle').innerHTML = EVENT.brand + ' ×<br>' + EVENT.title;
+    $('vDate').textContent = EVENT.date;
+    $('vEvTime').textContent = EVENT.time;
+    $('vPlace').textContent = EVENT.place;
+    $('vNum').textContent = pad(d.num, 3);
+    $('vOf').textContent = '限量 ' + EVENT.total + ' 條・第 ' + d.num + ' 號・領取後剩 ' + Math.max(0, EVENT.total - d.num) + ' 張';
+    $('vFoot').textContent = EVENT.foot;
+    $('vCode').textContent = String(d.code || token).slice(0, 3).toUpperCase();
+    $('vTime').textContent = '領取時間 ' + fmt(d.time);
+    show('vMsgCard', false); show('vOk', true); show('vTip', true);
+  }).catch(() => { $('vMsg').textContent = '連線失敗，請重新整理再試一次'; });
+
+} else {
+  /* ---------- 發放端 ---------- */
+  show('issuer', true);
+  $('iTitle').innerHTML = EVENT.brand + ' ×<br>' + EVENT.title;
+  $('iWhen').textContent = EVENT.date + ' ' + EVENT.time + '｜' + EVENT.place;
+  let key = ls.get('ticket.key') || '';
+  let shownToken = null, lastNum = null, busy = false, timer = null;
+
+  function render(d) {
+    show('keyCard', false); show('iCard', true); show('logCard', true); show('resetBtn', true);
+    const log = (d.log || []).slice().reverse();
+    $('logBody').innerHTML = log.length
+      ? log.map(r => '<tr><td>' + pad(r.num, 3) + '</td><td>' + r.code + '</td><td>' + fmt(r.time) + '</td></tr>').join('')
+      : '<tr><td colspan="3" class="empty">尚未發出號碼牌</td></tr>';
+    $('iErr').textContent = '';
+    $('iRemain').textContent = Math.max(0, d.to - d.cur + 1);
+    $('iGiven').textContent = '已發 ' + (d.cur - d.from) + ' / ' + (d.to - d.from + 1) + ' 張';
+    show('iLive', !d.done); show('iDone', d.done);
+    $('iLast').textContent = d.last ? '✓ ' + pad(d.last.num, 3) + ' 號已領取（' + fmt(d.last.time) + '）' : '';
+    if (d.last && lastNum !== null && d.last.num !== lastNum) {
+      $('iCard').classList.add('flash');
+      setTimeout(() => $('iCard').classList.remove('flash'), 800);
+      if (navigator.vibrate) navigator.vibrate(120);
+    }
+    lastNum = d.last ? d.last.num : 0;
+    if (!d.done && d.token !== shownToken) {
+      shownToken = d.token;
+      $('iNum').textContent = pad(d.cur, 3);
+      $('qr').innerHTML = '';
+      new QRCode($('qr'), { text: location.href.split('#')[0] + '#k=' + d.token, width: 480, height: 480, correctLevel: QRCode.CorrectLevel.M });
+    }
+  }
+
+  function askKey(msg) {
+    if (timer) { clearInterval(timer); timer = null; }
+    show('iCard', false); show('logCard', false); show('resetBtn', false); show('landCard', false); show('adminBtn', false); show('keyCard', true);
+    $('keyErr').textContent = msg || '';
+  }
+
+  async function poll(action) {
+    if (busy || document.hidden) return;
+    busy = true;
+    try {
+      const d = await api({ action: typeof action === 'string' ? action : 'current', key });
+      if (d.ok) { render(d); if (!timer) timer = setInterval(poll, 2500); }
+      else if (d.reason === 'auth') askKey(key ? '密碼不正確' : '');
+      else $('iErr').textContent = '後端錯誤：' + (d.msg || d.reason);
+    } catch (e) {
+      if (!$('keyCard').classList.contains('hide')) $('keyErr').textContent = '連線失敗，請再試一次';
+      else $('iErr').textContent = '連線失敗，重試中…';
+    }
+    busy = false;
+  }
+
+  $('keyBtn').onclick = () => {
+    key = $('keyInput').value.trim();
+    ls.set('ticket.key', key);
+    $('keyErr').textContent = '連線中…';
+    poll();
+  };
+  $('resetBtn').onclick = () => {
+    if (!confirm('確定清空紀錄？所有發放紀錄會刪除，號碼從 001 重新發。')) return;
+    shownToken = null; lastNum = null;
+    poll('reset');
+  };
+  document.addEventListener('visibilitychange', () => poll());
+
+  $('adminBtn').onclick = () => { show('landCard', false); show('adminBtn', false); askKey(''); $('keyInput').focus(); };
+  if (key) poll(); else { show('landCard', true); show('adminBtn', true); }
+}
+</script>
+</body>
+</html>
